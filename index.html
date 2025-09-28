@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Deposit Portal — Manage Customers & 20% Return</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#9aa4b2;--accent:#7c3aed;--glass: rgba(255,255,255,0.03)}
+    *{box-sizing:border-box;font-family:Inter,Segoe UI,system-ui,Arial}
+    body{margin:0;background:linear-gradient(180deg,#071027 0%, #081428 60%);color:#e6eef8;min-height:100vh;padding:28px}
+    .container{max-width:1100px;margin:0 auto}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    header h1{font-size:20px;margin:0}
+    .hero{display:flex;gap:18px;align-items:center}
+    .typing{font-weight:700;color:var(--accent);}
+
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+    form.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .full{grid-column:1/-1}
+    .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+    button{background:var(--accent);border:none;color:white;padding:10px 12px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+
+    .list{margin-top:18px;display:grid;gap:10px}
+    .row{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));}
+    .meta{display:flex;gap:12px;align-items:center}
+    .avatar{width:44px;height:44px;border-radius:8px;background:var(--glass);display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700}
+    .info{min-width:200px}
+    .info b{display:block}
+    .small{font-size:12px;color:var(--muted)}
+
+    .controls{display:flex;gap:8px}
+    .share{background:#25D366;padding:8px;border-radius:8px;color:#082012}
+    .tag{font-size:12px;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,0.03)}
+
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+
+    /* responsive */
+    @media(max-width:800px){form.grid{grid-template-columns:1fr} .info{min-width:120px}}
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="hero">
+        <h1>Deposit Portal</h1>
+        <div style="margin-left:8px" class="typing" id="typing">Manage deposits • 20% return</div>
+      </div>
+      <div>
+        <button id="toggleTheme" class="ghost">Toggle Light</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <form id="depositForm" class="grid" autocomplete="off">
+        <div>
+          <label for="name">Customer name</label>
+          <input id="name" required />
+        </div>
+        <div>
+          <label for="phone">Phone (WhatsApp)</label>
+          <input id="phone" placeholder="8009167325" />
+        </div>
+
+        <div>
+          <label for="account">Account / Notes</label>
+          <input id="account" placeholder="Kotak/0046528452 or user acc details" />
+        </div>
+        <div>
+          <label for="upi">UPI (payment)</label>
+          <input id="upi" value="ravirao@iob" />
+        </div>
+
+        <div>
+          <label for="amount">Deposit amount (₹)</label>
+          <input id="amount" type="number" min="0" step="0.01" required />
+        </div>
+        <div>
+          <label for="days">Days to calculate profit for</label>
+          <input id="days" type="number" min="1" value="1" />
+        </div>
+
+        <div class="full">
+          <label for="note">Note / Description</label>
+          <textarea id="note" rows="2" placeholder="Optional note"></textarea>
+        </div>
+
+        <div>
+          <label>Payment screenshot (optional)</label>
+          <input id="screenshot" type="file" accept="image/*" />
+        </div>
+
+        <div>
+          <label>Status</label>
+          <select id="status"><option value="pending">Pending</option><option value="paid">Paid</option></select>
+        </div>
+
+        <div class="full actions">
+          <button type="button" id="saveBtn">Save deposit</button>
+          <button type="reset" class="ghost">Reset</button>
+        </div>
+      </form>
+
+      <div class="list" id="deposits"></div>
+
+    </section>
+
+    <footer class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="small">UPI for collection</div>
+          <div style="font-weight:700">ravirao@iob</div>
+        </div>
+        <div>
+          <button id="exportBtn" class="ghost">Export JSON</button>
+          <button id="clearBtn" class="ghost">Clear all</button>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    // simple typing animation
+    (function(){const el=document.getElementById('typing');const texts=['Manage deposits • 20% return','Save receipts • Share on WhatsApp','UPI: ravirao@iob'];let i=0;let j=0;let forward=true;function step(){const t=texts[i];el.textContent=t.slice(0,j);if(forward){j++;if(j>t.length){forward=false;setTimeout(step,900);return}}else{j--; if(j<0){forward=true;i=(i+1)%texts.length}}setTimeout(step,90)}step()})();
+
+    const form=document.getElementById('depositForm');
+    const saveBtn=document.getElementById('saveBtn');
+    const depositsEl=document.getElementById('deposits');
+    const exports=document.getElementById('exportBtn');
+    const clearBtn=document.getElementById('clearBtn');
+    const toggleTheme=document.getElementById('toggleTheme');
+
+    let deposits = JSON.parse(localStorage.getItem('deposits_v1') || '[]');
+
+    function money(n){return Number(n).toLocaleString('en-IN',{maximumFractionDigits:2})}
+
+    function calcProfit(amount, days){
+      // user requested 20% everyday profit — calculate simple daily profit (not compounded)
+      const dailyProfit = amount * 0.20;
+      const totalProfit = dailyProfit * days;
+      const total = Number(amount) + totalProfit;
+      return {dailyProfit, totalProfit, total};
+    }
+
+    async function fileToDataURL(file){
+      return new Promise((res,rej)=>{
+        if(!file) return res(null);
+        const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsDataURL(file);
+      })
+    }
+
+    function render(){
+      depositsEl.innerHTML='';
+      if(deposits.length===0){depositsEl.innerHTML='<div class="small">No deposits yet — add one using the form above.</div>';return}
+      deposits.forEach((d,idx)=>{
+        const r=calcProfit(d.amount,d.days);
+        const row=document.createElement('div');row.className='row';
+        row.innerHTML=`
+          <div style="display:flex;gap:12px;align-items:center">
+            <div class="avatar">${(d.name||'U').slice(0,2).toUpperCase()}</div>
+            <div class="info">
+              <b>${d.name||'-'}</b>
+              <div class="small">${d.account||''} • ${d.phone||''}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="tag">₹ ${money(d.amount)}</div>
+              <div class="small">Daily profit: ₹ ${money(r.dailyProfit)} • for ${d.days} day(s)</div>
+            </div>
+          </div>
+          <div class="controls">
+            <button class="ghost" onclick='viewReceipt(${idx})'>View Receipt</button>
+            <button class="ghost" onclick='editDeposit(${idx})'>Edit</button>
+            <button class="ghost" onclick='deleteDeposit(${idx})'>Delete</button>
+            <button class="share" onclick='shareWhatsApp(${idx})'>Share</button>
+          </div>
+        `;
+        depositsEl.appendChild(row);
+      })
+    }
+
+    window.viewReceipt = function(i){
+      const d=deposits[i];
+      if(d && d.screenshot){
+        const w=window.open(); w.document.write(`<img src="${d.screenshot}" style="max-width:100%;height:auto;display:block;margin:20px auto"><p style="text-align:center;color:#999">Right click -> Save image or use WhatsApp Web to attach.</p>`);
+      } else alert('No receipt uploaded for this entry.')
+    }
+
+    window.editDeposit = function(i){
+      const d=deposits[i];
+      if(!d) return;
+      document.getElementById('name').value=d.name||'';
+      document.getElementById('phone').value=d.phone||'';
+      document.getElementById('account').value=d.account||'';
+      document.getElementById('upi').value=d.upi||'ravirao@iob';
+      document.getElementById('amount').value=d.amount||'';
+      document.getElementById('days').value=d.days||1;
+      document.getElementById('note').value=d.note||'';
+      document.getElementById('status').value=d.status||'pending';
+      saveBtn.dataset.edit = i;
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    window.deleteDeposit = function(i){
+      if(!confirm('Delete this deposit?')) return;
+      deposits.splice(i,1);save();render();
+    }
+
+    window.shareWhatsApp = function(i){
+      const d=deposits[i];
+      if(!d) return;
+      const r=calcProfit(d.amount,d.days);
+      const lines = [];
+      lines.push(`Name: ${d.name}`);
+      lines.push(`Amount: ₹ ${money(d.amount)}`);
+      lines.push(`Daily profit @20%: ₹ ${money(r.dailyProfit)} x ${d.days} day(s) = ₹ ${money(r.totalProfit)}`);
+      lines.push(`Total after ${d.days} day(s): ₹ ${money(r.total)}`);
+      if(d.account) lines.push(`Account: ${d.account}`);
+      if(d.note) lines.push(`Note: ${d.note}`);
+      lines.push(`UPI: ${d.upi || 'ravirao@iob'}`);
+      lines.push(`Status: ${d.status || 'pending'}`);
+      lines.push('');
+      lines.push('Sent from Deposit Portal');
+      const msg = encodeURIComponent(lines.join('\n'));
+      // open WhatsApp with prefilled message. User will need to attach the screenshot manually if they want to send it.
+      const phone = (d.phone || '').replace(/[^0-9]/g,'');
+      let waUrl = phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+      window.open(waUrl,'_blank');
+    }
+
+    async function save(){
+      localStorage.setItem('deposits_v1', JSON.stringify(deposits));
+    }
+
+    saveBtn.addEventListener('click', async ()=>{
+      const fileInput=document.getElementById('screenshot');
+      const file=fileInput.files[0];
+      const screenshotData = await fileToDataURL(file);
+
+      const obj={
+        name:document.getElementById('name').value.trim(),
+        phone:document.getElementById('phone').value.trim(),
+        account:document.getElementById('account').value.trim(),
+        upi:document.getElementById('upi').value.trim() || 'ravirao@iob',
+        amount: Number(document.getElementById('amount').value) || 0,
+        days: Number(document.getElementById('days').value) || 1,
+        note: document.getElementById('note').value.trim(),
+        status: document.getElementById('status').value,
+        screenshot: screenshotData || null,
+        createdAt: new Date().toISOString()
+      };
+
+      if(saveBtn.dataset.edit !== undefined){
+        const idx = Number(saveBtn.dataset.edit);
+        deposits[idx] = obj;
+        delete saveBtn.dataset.edit;
+      } else deposits.unshift(obj);
+
+      await save();
+      form.reset();
+      render();
+      alert('Saved deposit successfully. Use "Share" to send details via WhatsApp. To attach receipt file to WhatsApp, open receipt (View) and attach manually.')
+    })
+
+    exports.addEventListener('click', ()=>{
+      const dataStr = JSON.stringify(deposits, null, 2);
+      const blob = new Blob([dataStr], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='deposits.json'; a.click(); URL.revokeObjectURL(url);
+    })
+
+    clearBtn.addEventListener('click', ()=>{
+      if(!confirm('Clear all stored deposits?')) return; deposits=[]; save(); render();
+    })
+
+    // initial render
+    render();
+
+    // theme toggle (simple)
+    toggleTheme.addEventListener('click', ()=>{
+      if(document.documentElement.style.getPropertyValue('--bg')===''){
+        document.documentElement.style.setProperty('--bg','#fff');
+        document.body.style.background='linear-gradient(180deg,#f7fafc,#e6eef8)';
+        document.body.style.color='#001';
+        toggleTheme.textContent='Toggle Dark';
+      } else {
+        document.documentElement.style.setProperty('--bg','#0f1724');
+        document.body.style.background='linear-gradient(180deg,#071027 0%, #081428 60%)';
+        document.body.style.color='';
+        toggleTheme.textContent='Toggle Light';
+      }
+    })
+
+  </script>
+</body>
+</html>
